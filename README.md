@@ -1,0 +1,80 @@
+# Longitudinal post-treatment glioma MRI research
+
+Day 1–4 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model.
+
+## Local setup
+
+Use Python 3.12 on Apple silicon. Check free space before installing packages or processing scans (`df -h .`).
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python src/audit_dataset.py
+```
+
+The audit reads existing files from `data/raw/MU-Glioma-Post/` and the two workbooks in `data/metadata/`. It does not modify raw data or download scans. It writes aggregate findings to [the Day 1 report](reports/day1_dataset_audit.md), patient-level JSON and CSV to `reports/day1_private/`, and example figures to `figures/day1/`. The latter paths are Git-ignored because they contain patient identifiers. Review the private files locally.
+
+The script checks filename structure, NIfTI readability, labels, physical voxel volume, scan/mask shape and affine agreement, completeness of modalities, and scan timing from the clinical workbook. Volumes are descriptive sums of segmentation labels 1–3; label 4 (resection cavity) is separate. Nominal timepoint numbers are never used as elapsed time.
+
+## MPS smoke test
+
+```sh
+.venv/bin/python -c 'import torch; print(torch.__version__, torch.backends.mps.is_available()); x=torch.ones(2,device="mps"); print((x+x).cpu().tolist())'
+```
+
+MPS operations may need to run outside a restricted execution sandbox. Keep full-volume image processing on CPU with bounded memory; use MPS where supported for later model code.
+
+## Day 2 temporal pilot
+
+The [Day 2 report](reports/day2_preprocessing.md) verifies mask definitions against the official TCIA documentation and records temporal pairing, registration QC, preprocessing, splits, figures, and the MPS benchmark. Run from the repository root with the existing `.venv`:
+
+```sh
+.venv/bin/python src/day2_analysis.py
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python src/benchmark_mps.py
+```
+
+`src/day2_analysis.py` reads the Day 1 private audit, writes patient-pair manifests, exclusion records, registration QC, and patient-grouped pilot splits to `reports/day2_private/`, and creates exploratory figures in `figures/day2/`. Those paths are Git-ignored. Time-aware `PairDataset` samples include only pairs with a positive elapsed day count. The 2.5D loader in `src/preprocessing.py` retains only per-modality normalization statistics, uses on-demand compressed NIfTI slice reads, and makes a 12-channel MRI stack from three adjacent slices across four modalities. Its default 128 × 128 resize uses nearest-neighbour interpolation for masks.
+
+`src/benchmark_mps.py` runs only forward and backward smoke tests on random tensors at batch sizes 1 and 2. No training epoch or model fitting is performed. The current pilot split is development-only and must not be used as a final publication test set.
+
+Before creating a training or evaluation loader, read `reports/day2_private/splits.json` and use `filter_partition(rows, splits, "train" | "validation" | "test")` from `src/preprocessing.py` on the visit observations or pair manifest. This selects whole patients, including all their visits and pairs, and keeps temporal information out of the other partitions.
+
+## Day 3 baseline pilot
+
+The [Day 3 report](reports/day3_baselines.md) compares a privileged previous-mask persistence baseline (B0), current-MRI U-Net (B1), and previous-plus-current MRI U-Net (B2). The frozen Day 2 split is reused. Only training and validation MRI are accessed. Run from the repository root with the existing `.venv`, after checking that at least 6 GiB remains free:
+
+```sh
+df -h .
+.venv/bin/python src/day3_data.py --verify-only
+.venv/bin/python src/day3_data.py
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python src/day3_train.py --sanity-only
+.venv/bin/python src/day3_train.py --resume
+.venv/bin/python src/day3_report.py
+```
+
+The strict sanity check must pass before pilot training. The three-epoch run saves `best` and `latest` checkpoints in `checkpoints/day3/`. `--resume` continues from the latest checkpoint, including a mid-epoch batch offset. Reports with patient-level metrics, selected training slices, and benchmark details are in `reports/day3_private/`; figures and checkpoints are in `figures/day3/` and `checkpoints/day3/`. All three paths are Git-ignored. The aggregate report is safe to review and track. No full-volume disk cache is created.
+
+## Day 4 extended baseline study
+
+The [Day 4 report](reports/day4_baseline_improvement.md) audits Day 3 errors, freezes one shared 25-epoch training protocol, reevaluates B0/B1/B2, and distinguishes previous-ground-truth-referenced volume change from independently predicted volume change. The 17/4/4 patient split, 34 training pairs, and six validation pairs remain frozen. No held-out test images are opened.
+
+Run these commands from the repository root in the existing `.venv`. The audit reads training and validation scans and writes patient-level records to ignored `reports/day4_private/`. The training command creates only bounded `best` and `latest` checkpoints per model; `--resume` verifies a configuration signature and continues from the saved batch or epoch. Run evaluation and figures only after both models complete.
+
+```sh
+df -h .
+.venv/bin/python src/day4_audit.py
+.venv/bin/python src/day4_brain_support_audit.py
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python src/day4_train.py --mode both
+# After interruption:
+.venv/bin/python src/day4_train.py --mode both --resume
+.venv/bin/python src/day4_sample_balance.py
+.venv/bin/python src/day4_evaluate.py
+.venv/bin/python src/day4_failure_analysis.py
+.venv/bin/python src/day4_figures.py
+.venv/bin/python src/day4_report.py
+```
+
+The locked settings are in `configs/day4_baselines.json`. MPS may require execution outside a restricted sandbox. `reports/day4_private/`, `figures/day4/`, and `checkpoints/day4/` are Git-ignored. Their case records, plots, and model weights remain local. The aggregate Day 4 report contains no patient identifiers. The 25-epoch runs are development experiments and are not proof of convergence or clinical reliability.
