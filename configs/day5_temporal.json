@@ -1,0 +1,42 @@
+{
+  "seeds": [101, 202, 303],
+  "batch_size": 2,
+  "base_width": 8,
+  "initial_learning_rate": 0.001,
+  "minimum_learning_rate": 0.00001,
+  "cross_entropy_class_weights": [0.2, 1.0, 1.0, 1.0, 1.0],
+  "foreground_slices_per_pair": 4,
+  "background_slices_per_pair": 4,
+  "augmentation": {
+    "rotation_degrees": 7.0,
+    "translation_pixels": 3.0,
+    "left_right_flip_probability": 0.5,
+    "intensity_scale_min": 0.9,
+    "intensity_scale_max": 1.1,
+    "gaussian_noise_std": 0.02
+  },
+  "inference_brain_support_dilation_voxels": 1,
+  "crop_height_ap": 192,
+  "crop_width_lr": 160,
+  "ram_bank_limit_mib": 2700,
+  "diagnosis": {
+    "epochs": 25,
+    "inner_validation_patients": 4,
+    "inner_split_seed": 55,
+    "recipes": {
+      "R0_day4":       {"geometry": "resize128", "batches": "grouped", "slices": "fixed"},
+      "R1_mixed":      {"geometry": "resize128", "batches": "mixed",   "slices": "fixed"},
+      "R2_resampled":  {"geometry": "resize128", "batches": "mixed",   "slices": "resampled"},
+      "R3_nativecrop": {"geometry": "crop",      "batches": "mixed",   "slices": "resampled"}
+    },
+    "selection_rule": "highest seed-mean inner-fold patient-mean macro foreground Dice; official validation patients are never read in this stage"
+  },
+  "temporal": {
+    "epochs": 40,
+    "arms": ["current", "early", "convgru", "convgru_dt_input", "dt_convgru"],
+    "max_history": 2,
+    "history_dropout": 0.25,
+    "elapsed_unit_days": 30.0,
+    "checkpoint_rule": "final epoch only; no selection on validation patients"
+  }
+}

@@ -1,6 +1,6 @@
 # Longitudinal post-treatment glioma MRI research
 
-Day 1–4 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model.
+Day 1–5 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model. Day 5 adds it with matched controls.
 
 ## Local setup
 
@@ -78,3 +78,17 @@ df -h .
 ```
 
 The locked settings are in `configs/day4_baselines.json`. MPS may require execution outside a restricted sandbox. `reports/day4_private/`, `figures/day4/`, and `checkpoints/day4/` are Git-ignored. Their case records, plots, and model weights remain local. The aggregate Day 4 report contains no patient identifiers. The 25-epoch runs are development experiments and are not proof of convergence or clinical reliability.
+
+## Day 5 collapse diagnosis and temporal arms
+
+```sh
+./run_day5.sh
+```
+
+This runs the tests, then `src/day5_run.py` stages `check`, `diagnose` and `temporal`, then writes `reports/day5_temporal.md`. Stop it any time; a rerun skips finished runs. If the code or config changes, affected runs repeat. Settings are in `configs/day5_temporal.json`.
+
+- `check` compares the 128 × 128 resize with a lossless native-pixel crop, on training patients.
+- `diagnose` tests four B1 training recipes on an inner split of the 17 training patients. Validation patients are not read.
+- `temporal` trains five arms (`current`, `early`, `convgru`, `convgru_dt_input`, `dt_convgru`) over three seeds and scores final-epoch weights on the four validation patients. History dropout lets every arm segment a visit with no earlier scan, so independent volume change covers all six pairs.
+
+Resized scans are held in RAM (limit 2,700 MiB; close other apps on an 8 GB Mac) and are never written to disk. `python tests/phantom.py /tmp/phantom` writes a synthetic cohort for dry runs; numbers from it are not results.

@@ -2,7 +2,10 @@
 
 ## Current status
 
-Day 4 completed. Day 5 has not started.
+Day 4 completed. Day 5 code is written and tested on synthetic scans only.
+No Day 5 result on real MRI exists yet. Run ./run_day5.sh on the Mac that
+holds the data and the frozen split, then update this file from
+reports/day5_temporal.md.
 
 ## Dataset
 
@@ -42,6 +45,13 @@ measurements.
 
 ## Known problems
 
+- Found on Day 5 by running the Day 4 sampler: tumour and tumour-free slices
+  were batched separately, so 68 of 136 optimiser steps per epoch held no
+  tumour, and the same 272 slices repeated every epoch. This is a likely
+  contributor to B1's collapse, not a proven cause: B2 had the same batches
+  and did not collapse. The diagnose stage tests it over three seeds.
+- Day 4 B1 vs B2 is one seed each and B1 collapsed, so the gap between them is
+  not evidence that history helps.
 - B1 selected checkpoint predicts only label 2.
 - B2 nearly misses label 1.
 - 128x128 spatial round-trip lost 83,338 voxels across
@@ -58,16 +68,17 @@ measurements.
 
 ## Next steps
 
-1. Investigate and resolve B1 class collapse.
-2. Evaluate spatial resolution loss using training-only experiments.
-3. Establish comparable and reproducible baseline training.
-4. Improve independent volume-change evaluation.
-5. Implement standard ConvGRU.
-6. Implement simple elapsed-time conditioning as a control.
-7. Implement the proposed Delta-t ConvGRU.
-8. Conduct fixed-time and shuffled-time ablation experiments.
-9. Investigate uncertainty estimation and calibration.
-10. Plan larger independent evaluation.
+1. Run ./run_day5.sh on real data and review reports/day5_temporal.md.
+2. If no recipe stops the collapse across seeds, fix that before reading the
+   temporal arms.
+3. Continue with elapsed time only if the time arms beat convgru in every seed
+   AND shuffled gaps make them worse. Otherwise move to the reliability gate
+   (image disagreement plus time) from the original plan.
+4. Complete the literature review before any originality claim. Decaying a
+   recurrent state by elapsed time is an established idea (for example GRU-D),
+   so dt_convgru alone is a weak novelty claim.
+5. Expand beyond 25 patients; the present cohort cannot support a paper.
+6. Uncertainty estimation and calibration.
 
 ## Proposed novelty
 
