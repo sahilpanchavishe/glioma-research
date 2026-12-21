@@ -2,10 +2,20 @@
 
 ## Current status
 
-Day 4 completed. Day 5 code is written and tested on synthetic scans only.
-No Day 5 result on real MRI exists yet. Run ./run_day5.sh on the Mac that
-holds the data and the frozen split, then update this file from
-reports/day5_temporal.md.
+Day 5 completed on real MRI. See reports/day5_temporal.md.
+
+- The native-pixel crop is lossless and gave the best B1 recipe (class-mean
+  Dice 0.312 vs 0.276 for the Day 4 recipe, inner fold, three seeds).
+- Mixing tumour and tumour-free slices did not fix B1's collapse. That
+  explanation is rejected. No recipe learned cavity or nonenhancing core.
+- Elapsed time FAILED the continuation rule below. dt_convgru was worse than
+  convgru in all three seeds. convgru_dt_input was better in all three, but
+  shuffled or constant gaps did not lower its Dice, so the real gap is not
+  the source of the gain.
+- History gave a small Dice change (convgru minus current: +0.024, +0.013,
+  -0.001) and did not improve volume-change error on average.
+- macro_foreground_dice rewards never predicting rare classes. Report
+  class-mean Dice beside it.
 
 ## Dataset
 
@@ -68,12 +78,10 @@ measurements.
 
 ## Next steps
 
-1. Run ./run_day5.sh on real data and review reports/day5_temporal.md.
-2. If no recipe stops the collapse across seeds, fix that before reading the
-   temporal arms.
-3. Continue with elapsed time only if the time arms beat convgru in every seed
-   AND shuffled gaps make them worse. Otherwise move to the reliability gate
-   (image disagreement plus time) from the original plan.
+1. Do not build further on elapsed-time decay (continuation rule: both time
+   arms beat convgru in every seed AND shuffled gaps make them worse).
+2. Measure when history helps or harms before designing any reliability gate.
+3. Expand the cohort; four validation patients cannot separate these arms.
 4. Complete the literature review before any originality claim. Decaying a
    recurrent state by elapsed time is an established idea (for example GRU-D),
    so dt_convgru alone is a weak novelty claim.

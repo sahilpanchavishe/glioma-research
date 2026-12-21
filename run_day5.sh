@@ -1,6 +1,7 @@
 #!/bin/bash
 # Day 5 on the Mac. Safe to stop (Ctrl-C) and rerun: finished runs are skipped.
 set -eo pipefail
+exec </dev/null  # Python cannot start if the launching Terminal has closed
 cd "$(dirname "$0")"
 PY=.venv/bin/python
 [ -x "$PY" ] || { echo "No .venv here; follow README local setup first"; exit 1; }

@@ -26,6 +26,18 @@ def patient_mean(run, value):
     return mean(by_patient(run["cases"], value).values())
 
 
+def class_mean(run):
+    """Mean over the four classes of patient-mean Dice; each class counts once.
+
+    macro_foreground_dice averages within a scan and skips classes absent from both
+    masks, so one stray voxel of an absent class costs a full zero and a model that
+    never predicts rare classes scores higher. This summary dilutes that reward.
+    """
+    if "class_dice" in run:
+        return mean(run["class_dice"].values())
+    return mean(patient_mean(run, lambda c: c["classes"][k]["dice"]) for k in NAMES)
+
+
 def load(folder, names, seeds):
     out = {}
     for name in names:
@@ -55,13 +67,13 @@ def diagnose_section(config):
     if not any(runs.values()):
         return ["Not run."]
     lines = ["Exact Day 4 B1 network. Trained on 13 and scored on 4 of the 17 training patients. Mean ± SD over seeds, final epoch.", "",
-             "| Recipe | Seeds | Tumour-free steps | Macro Dice | NETC | SNFH | ET | RC | Seeds with a class never predicted | FP voxels on tumour-free slices |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "| Recipe | Seeds | Tumour-free steps | Macro Dice | Class-mean Dice | NETC | SNFH | ET | RC | Seeds with a class never predicted | FP voxels on tumour-free slices |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for name, rows in runs.items():
         if not rows:
             continue
         total = rows[0]["steps_per_epoch"]*len(rows[0]["train_loss"])
-        lines.append(f"| {name} | {len(rows)} | {100*rows[0]['steps_without_tumour']/total:.0f}% | {spread([r['macro_dice'] for r in rows])} | "
+        lines.append(f"| {name} | {len(rows)} | {100*rows[0]['steps_without_tumour']/total:.0f}% | {spread([r['macro_dice'] for r in rows])} | {spread([class_mean(r) for r in rows])} | "
                      + " | ".join(spread([r["class_dice"][k] for r in rows]) for k in NAMES)
                      + f" | {sum(bool(r['classes_never_predicted']) for r in rows)}/{len(rows)} | "
                      + f"{statistics.mean(sum(c['false_positive_voxels_on_tumour_free_slices'] for c in r['cases']) for r in rows):,.0f} |")
@@ -77,19 +89,21 @@ def temporal_section(config):
         return ["Not run."]
     lines = ["Final-epoch weights, so validation patients chose nothing here. Patient-balanced; mean ± SD over seeds. "
              "Independent change = both visits predicted by the model.", "",
-             "| Arm | Seeds | Parameters | Macro Dice | ET Dice | Volume-change MAE, independent cm³ | Sum of compartment-change MAE cm³ |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
+             "| Arm | Seeds | Parameters | Macro Dice | Class-mean Dice | NETC Dice | SNFH Dice | RC Dice | ET Dice | Volume-change MAE, independent cm³ | Sum of compartment-change MAE cm³ |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     macro = lambda c: c["macro_foreground_dice"]
     change = lambda c: c["volume_change_mae_independent_cm3"]
     parts = lambda c: sum(v["absolute_error_cm3"] for v in c["independent_change"]["compartments"].values())
     for arm, rows in runs.items():
         if rows:
-            lines.append(f"| {arm} | {len(rows)} | {rows[0]['parameters']:,} | {spread([patient_mean(r, macro) for r in rows])} | "
+            lines.append(f"| {arm} | {len(rows)} | {rows[0]['parameters']:,} | {spread([patient_mean(r, macro) for r in rows])} | {spread([class_mean(r) for r in rows])} | "
+                         + "".join(f"{spread([patient_mean(r, lambda c: c['classes'][k]['dice']) for r in rows])} | " for k in ("1", "2", "4"))+
                          f"{spread([patient_mean(r, lambda c: c['enhancing_tissue_dice']) for r in rows])} | "
                          f"{spread([patient_mean(r, change) for r in rows], 2)} | {spread([patient_mean(r, parts) for r in rows], 2)} |")
-    lines += ["", "The compartment sum cannot be flattered by errors that cancel, which is what made Day 4's B1 total look good.", "",
+    lines += ["", "Macro Dice skips classes absent from both masks, so it rewards never predicting a rare class; read it beside class-mean Dice.", "",
+              "The compartment sum cannot be flattered by errors that cancel, which is what made Day 4's B1 total look good.", "",
               "### Paired differences, same seed and same patients", "",
-              "| Comparison | Question | Δ macro Dice per seed | Patients better (seed-averaged) | Δ change MAE per seed cm³ |", "|---|---|---|---:|---|"]
+              "| Comparison | Question | Δ macro Dice per seed | Δ class-mean Dice per seed | Patients better (seed-averaged) | Δ change MAE per seed cm³ |", "|---|---|---|---|---:|---|"]
     questions = [("convgru", "current", "Does history help?"), ("early", "current", "Does early fusion help?"),
                  ("convgru_dt_input", "convgru", "Does knowing the gap help?"), ("dt_convgru", "convgru", "Does decay help?"),
                  ("dt_convgru", "convgru_dt_input", "Is decay better than a plain time input?")]
@@ -103,6 +117,7 @@ def temporal_section(config):
             for k in px:
                 gains.setdefault(k, []).append(px[k]-py[k])
         lines.append(f"| {a} − {b} | {question} | {', '.join(f'{patient_mean(x, macro)-patient_mean(y, macro):+.3f}' for x, y in pairs)} | "
+                     f"{', '.join(f'{class_mean(x)-class_mean(y):+.3f}' for x, y in pairs)} | "
                      f"{sum(mean(v) > 0 for v in gains.values())}/{len(gains)} | "
                      f"{', '.join(f'{patient_mean(x, change)-patient_mean(y, change):+.2f}' for x, y in pairs)} |")
     lines += ["", "### Does the trained model use history and real gaps?", "",
