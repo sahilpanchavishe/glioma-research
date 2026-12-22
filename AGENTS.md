@@ -24,7 +24,8 @@ estimation for tumor volume changes.
 ## Scientific constraints
 
 - Preserve the frozen patient split of 17/4/4.
-- Keep held-out test images and masks untouched during development.
+- Keep held-out test images and masks untouched during development. From Day 6
+  this means every patient in the frozen Day 6 lockbox.
 - Prevent patient leakage and future-information leakage.
 - Use fair training budgets for model comparisons.
 - Separate measured results from estimates.
@@ -37,7 +38,7 @@ estimation for tumor volume changes.
 - Use MPS wherever supported.
 - Maintain at least 6 GiB of free disk space.
 - Use bounded data loading.
-- Avoid full-volume disk caching.
+- Avoid full-volume disk caching, except the compressed Day 6 slice cache.
 
 ## Data privacy
 

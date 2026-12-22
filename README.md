@@ -1,6 +1,6 @@
 # Longitudinal post-treatment glioma MRI research
 
-Day 1–5 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model. Day 5 adds it with matched controls.
+Day 1–6 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model. Day 5 adds it with matched controls.
 
 ## Local setup
 
@@ -92,3 +92,20 @@ This runs the tests, then `src/day5_run.py` stages `check`, `diagnose` and `temp
 - `temporal` trains five arms (`current`, `early`, `convgru`, `convgru_dt_input`, `dt_convgru`) over three seeds and scores final-epoch weights on the four validation patients. History dropout lets every arm segment a visit with no earlier scan, so independent volume change covers all six pairs.
 
 Resized scans are held in RAM (limit 2,700 MiB; close other apps on an 8 GB Mac) and are never written to disk. `python tests/phantom.py /tmp/phantom` writes a synthetic cohort for dry runs; numbers from it are not results.
+
+## Day 6 cross-validation on the full cohort
+
+```sh
+./run_day6.sh
+tail -3 reports/day6_private/console.log
+```
+
+The script starts in the background, survives closing Terminal, refuses to start twice, and skips finished runs when restarted. Settings and decision rules are in `configs/day6_cv.json` and were fixed before training.
+
+- `prepare` builds the full pair manifest, checks that every Day 2 pair is reproduced, and freezes the lockbox (the four Day 2 test patients plus patients never used before, 30 in total) and five patient-grouped folds.
+- `cache` writes a compressed 8-bit slice cache to `data/processed/day6_cache` (about 2 GB, Git-ignored, development patients only). Delete it when the project ends. This is an agreed exception to the no-disk-cache rule.
+- `bench` times width 16 and, if needed, width 8, and picks the wider one that fits in 11 hours. No accuracy is used.
+- `train` runs `current`, `convgru` and `convgru_dt_input` for each fold and seed from identical starting weights.
+- `src/day6_report.py` writes `reports/day6_cv.md` without patient identifiers.
+
+`PYTHONPATH=tests python tests/phantom6.py /tmp/phantom6` writes a synthetic cohort for dry runs. In it, lockbox scans are empty files, so opening one crashes the run.

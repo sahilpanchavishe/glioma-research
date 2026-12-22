@@ -1,0 +1,14 @@
+{
+  "purpose": "One-time locked test. Fixed on 22 Dec 2026, after Day 6 cross-validation and before any lockbox scan was opened.",
+  "design": "Train each arm once per seed on all 125 development patients (314 timed pairs) with the Day 6 settings and width; score the 28 lockbox patients that have a timed pair (73 pairs). No tuning, no reruns after seeing results.",
+  "seeds": [11, 22, 33],
+  "arms": ["current", "convgru", "convgru_dt_input"],
+  "comparisons": [["convgru", "current"], ["convgru_dt_input", "convgru"]],
+  "primary_metric": "present-class Dice, as in configs/day6_cv.json",
+  "interval_rule": "verdicts use the wider of two 95% intervals: bootstrap over patients on seed-averaged scores, and t interval over the three seeds",
+  "practical_margin": 0.01,
+  "bootstrap_samples": 10000,
+  "bootstrap_seed": 6,
+  "time_rule": "as in configs/day6_cv.json",
+  "if_results_disagree_with_cross_validation": "report both; the cross-validation result has more patients and stays the main estimate; the lockbox is the confirmation check"
+}

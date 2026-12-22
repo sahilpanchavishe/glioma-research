@@ -1,0 +1,71 @@
+{
+  "split_seed": 20261222,
+  "lockbox_patients": 30,
+  "folds": 5,
+  "seeds": [
+    11,
+    22
+  ],
+  "arms": [
+    "current",
+    "convgru",
+    "convgru_dt_input"
+  ],
+  "steps_per_run": 6000,
+  "batch_size": 4,
+  "foreground_slices_per_pair": 4,
+  "background_slices_per_pair": 4,
+  "initial_learning_rate": 0.001,
+  "minimum_learning_rate": 1e-05,
+  "cross_entropy_class_weights": [
+    0.2,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "augmentation": {
+    "rotation_degrees": 7.0,
+    "translation_pixels": 3.0,
+    "left_right_flip_probability": 0.5,
+    "intensity_scale_min": 0.9,
+    "intensity_scale_max": 1.1,
+    "gaussian_noise_std": 0.02
+  },
+  "max_history": 2,
+  "history_dropout": 0.25,
+  "temporal": {
+    "elapsed_unit_days": 30.0
+  },
+  "inference_brain_support_dilation_voxels": 1,
+  "inference_batch_size": 16,
+  "crop": {
+    "height": 192,
+    "width": 160,
+    "top": 14,
+    "left": 42
+  },
+  "width_rule": {
+    "preferred": 16,
+    "fallback": 8,
+    "maximum_hours": 11.0
+  },
+  "analysis": {
+    "primary_metric": "present-class Dice: per scan, mean Dice over the classes present in the reference mask; then patient mean, then seed mean",
+    "comparisons": [
+      [
+        "convgru",
+        "current"
+      ],
+      [
+        "convgru_dt_input",
+        "convgru"
+      ]
+    ],
+    "bootstrap_samples": 10000,
+    "bootstrap_seed": 6,
+    "practical_margin": 0.01,
+    "time_rule": "elapsed time counts only if convgru_dt_input minus convgru stays above zero under the interval rule AND shuffled gaps lower its score with a 95% patient interval below zero",
+    "interval_rule": "verdicts use the wider of two 95% intervals: bootstrap over patients, and t interval over separately trained fold-by-seed models"
+  }
+}

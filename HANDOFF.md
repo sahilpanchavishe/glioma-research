@@ -17,7 +17,14 @@ Day 5 completed on real MRI. See reports/day5_temporal.md.
 - macro_foreground_dice rewards never predicting rare classes. Report
   class-mean Dice beside it.
 
-## Dataset
+## Day 6 (code ready, results pending)
+
+Full dataset downloaded: 203 patients, 596 visits, all files readable. Two
+visits have no mask in the mirror. 153 patients have a usable timed pair (387
+pairs). Run ./run_day6.sh, then read reports/day6_cv.md. The Day 6 lockbox
+replaces the 4-patient test set and must stay closed until the design is final.
+
+## Dataset (Days 1-5 pilot)
 
 - MU-Glioma-Post
 - 25 patients
