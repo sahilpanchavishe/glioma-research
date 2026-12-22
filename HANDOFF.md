@@ -17,12 +17,24 @@ Day 5 completed on real MRI. See reports/day5_temporal.md.
 - macro_foreground_dice rewards never predicting rare classes. Report
   class-mean Dice beside it.
 
-## Day 6 (code ready, results pending)
+## Day 6 and Day 7 results (final)
 
-Full dataset downloaded: 203 patients, 596 visits, all files readable. Two
-visits have no mask in the mirror. 153 patients have a usable timed pair (387
-pairs). Run ./run_day6.sh, then read reports/day6_cv.md. The Day 6 lockbox
-replaces the 4-patient test set and must stay closed until the design is final.
+Cohort: 153 patients with a timed pair. 125 development patients (314 pairs,
+5-fold CV, seeds 11 and 22) and 28 lockbox patients (73 pairs, final models,
+seeds 11, 22, 33). Rules were committed before each result was read.
+
+- Time gap: no benefit. CV +0.0005 Dice, lockbox -0.0096; shuffled gaps change
+  nothing. Time rule not passed in either. reports/day6_cv.md, day6_lockbox.md.
+- Earlier scans: small, run-dependent gain. CV +0.0079 (inconclusive), lockbox
+  +0.0066 (inconclusive). Removing history from a trained model costs Dice.
+- Volume-change uncertainty (reports/day7_conformal.md, the paper's main
+  finding): conformal intervals are calibrated on the lockbox (90% target,
+  90.4% coverage, 95% CI 80.7-97.4) but too wide: median width 46.6 cm3 vs a
+  median real change of 15.7 cm3. The AI can call grew-or-shrank for 42% of
+  pairs and is right in 89% of those. Active tumour: width 15.1 vs change 3.9
+  cm3, called 43%, right 97%. Earlier scans do not narrow the intervals much.
+
+Next: literature check of novelty, figures, writing. No more training planned.
 
 ## Dataset (Days 1-5 pilot)
 
