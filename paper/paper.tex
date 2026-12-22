@@ -1,0 +1,216 @@
+% Compiles with Springer's llncs class (built into Overleaf). If llncs.cls is
+% missing, a plain article layout with the same text block is used instead.
+\IfFileExists{llncs.cls}{\documentclass[runningheads]{llncs}}{%
+  \documentclass[10pt]{article}%
+  \usepackage[paperwidth=210mm,paperheight=297mm,textwidth=122mm,textheight=193mm,centering]{geometry}}
+\providecommand{\institute}[1]{}
+\providecommand{\email}[1]{\texttt{#1}}
+\providecommand{\orcidID}[1]{}
+\providecommand{\keywords}[1]{\par\smallskip\noindent\textbf{Keywords:} #1}
+\providecommand{\titlerunning}[1]{}
+\providecommand{\authorrunning}[1]{}
+\providecommand{\doi}[1]{doi:#1}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage[hidelinks]{hyperref}
+\sisetup{group-separator={,},group-minimum-digits=4}
+
+\begin{document}
+\date{}
+\title{Can Automated Segmentation Track Tumour Change After Glioma Treatment? Calibrated Intervals and a Controlled Test of Temporal Context}
+\titlerunning{Calibrated Intervals for Post-Treatment Glioma Volume Change}
+\author{Sahil Panchavishe}
+\authorrunning{S. Panchavishe}
+\institute{Institution name, City, Country}
+\maketitle
+
+\begin{abstract}
+Automated segmentation of follow-up brain MRI is usually judged by its overlap with a reference mask at a single visit. The clinical question is different: did the tumour grow or shrink since the last scan? We asked how far the change in volume measured by a segmentation network can be trusted, and whether giving the network the patient's earlier scans, or the time between them, helps. On 153 post-treatment glioma patients from the public MU-Glioma-Post collection (387 timed scan pairs), we trained matched 2.5D U-Nets that see the current scan only, the current scan plus up to two earlier scans through a convolutional GRU, or the same with the time gap as an input. All arms started from identical weights. We compared them by patient-grouped five-fold cross-validation on 125 patients and on a locked set of 28 patients opened once, with every decision rule committed before results were read. The time gap gave no benefit (cross-validation: $+0.0005$ Dice, 95\% CI $-0.0025$ to $+0.0040$), and the trained model ignored shuffled gaps. Earlier scans gave a small gain ($+0.008$) that was not stable across training runs. We then placed split-conformal intervals on the measured change in tumour volume. On the locked patients, 90\% intervals held the true change in 90.4\% of pairs (95\% CI 80.7--97.4), but their median width, \SI{46.6}{\cm\cubed}, was three times the median true change of \SI{15.7}{\cm\cubed}. The direction of change could be stated for 42\% of pairs, and was right in 89\% of those. Calibrated change intervals make plain which follow-up measurements can be acted on and which still need a radiologist.
+\keywords{Glioma \and Longitudinal MRI \and Segmentation \and Conformal prediction \and Volume change}
+\end{abstract}
+
+\section{Introduction}
+
+After surgery and chemoradiation, glioma patients are scanned every few months, and treatment decisions turn on whether the tumour has changed. Response criteria now allow volumetric assessment~\cite{wen2023}. Measuring volume by hand is slow, so automated segmentation is an obvious aid, and several groups have shown that automated volumes agree with experts on the change in tumour burden~\cite{chang2019,meier2016}.
+
+Agreement on average is not the same as reliability for one patient. A volume difference between two visits carries the segmentation error of both, and a typical change after treatment is small. Repeat scanning of recurrent glioblastoma two days apart gave automated repeatability coefficients of about 5--7~mL for enhancing tumour and 24~mL or more for oedema~\cite{abukhalaf2021}, which is the size of many real changes. A model that reports a single number for the change gives the reader no way to tell a measured growth from noise.
+
+Two lines of work bear on this. The first adds the patient's history to the network: earlier scans, recurrent memory, or the time between visits~\cite{rokuss2024,mathivanan2026pgsmt,mathivanan2026tst}. Reported gains are often modest, and baselines are not always strong~\cite{rokuss2024}. The second attaches calibrated uncertainty to volumes. Conformal prediction gives intervals with a finite-sample coverage guarantee~\cite{lei2018,angelopoulos2023} and has been applied to segmented volumes~\cite{lambert2024,gade2024}; evidential models have given credible intervals for meningioma volume~\cite{guennoun2026}. Closest to our question, ConVOLT~\cite{cheung2026} placed conformal intervals on volume change obtained by image registration of lung and healthy brain scans, but did not ask whether its intervals could separate growth from shrinkage.
+
+We ask both questions on post-treatment glioma, under conditions chosen to leave little room for optimistic bias. Our contributions are:
+\begin{enumerate}
+\item A controlled test of temporal context: three matched arms with identical starting weights, patient-grouped cross-validation over two seeds, and a locked test set, with decision rules committed in advance.
+\item To our knowledge, the first evaluation of calibrated, distribution-free intervals for the change in tumour volume between consecutive follow-up visits in post-treatment glioma, with each visit segmented independently by a network.
+\item A clinically framed reading of those intervals: how wide they are relative to real changes, and how often they can state the direction of change.
+\end{enumerate}
+
+\section{Data and Methods}
+
+\subsection{Data}
+
+We used MU-Glioma-Post~\cite{mahmoud2025}, a public collection of post-treatment glioma MRI with four sequences per visit (T1, contrast-enhanced T1, T2 and FLAIR) on a common \SI{1}{\milli\metre} grid of $240\times240\times155$ voxels. Masks have four labels: non-enhancing tumour core (1), surrounding FLAIR hyperintensity including oedema (2), enhancing tissue (3) and resection cavity (4). They were produced by an automated pipeline and then corrected by trained readers and approved by neuroradiologists~\cite{mahmoud2025}. Of 203 patients, 594 visits had all four sequences and a mask. We formed pairs of consecutive visits and kept those with a positive interval between scan dates from the clinical table, giving 387 timed pairs from 153 patients (median gap 77 days). Total tumour volume is the sum of labels 1--3; the cavity is reported separately.
+
+Thirty patients were set aside as a locked test set before any model in this study was trained: the four held-out patients of an earlier 25-patient pilot, plus 26 drawn at random from patients the pilot never used. Twenty-eight of them have a timed pair (73 pairs). The other 125 patients (314 pairs) were split into five patient-grouped folds balanced by pair count. Eighteen of these 125 had been used in the pilot to choose the training recipe, so we also report results for the 107 never used before.
+
+\subsection{Models}
+
+All arms share a 2.5D U-Net with two downsampling stages and a base width of 16 (\num{340421} parameters). Each input slice stacks the slice and its two neighbours from each of the four sequences (12 channels) inside a fixed $192\times160$ window of native pixels. The window was placed from training brain masks only; it loses none of the reference tumour voxels, whereas resizing to $128\times128$ capped the attainable Dice for the non-enhancing core at 0.80 on average in the pilot. An encoder processes each visit separately, and the visits meet at the bottleneck:
+\begin{itemize}
+\item \textbf{Current only:} the current visit passes through the bottleneck alone.
+\item \textbf{ConvGRU:} up to two earlier visits and the current one are fed in time order to a convolutional GRU~\cite{ballas2016}; its final state replaces the current visit's bottleneck features.
+\item \textbf{ConvGRU + time:} as above, with $\log(1+\Delta t/30)$, where $\Delta t$ is the gap in days, added as an extra input channel to the GRU gates.
+\end{itemize}
+The time arm's extra weights start at zero, and every other weight starts at the same values in all three arms for a given seed, so the arms begin as the same function and differ only in what they learn to use. Earlier visits are dropped at random in 25\% of training samples, so every arm can also segment a visit with no history.
+
+\subsection{Training}
+
+Each run took \num{6000} steps of four slices, two containing tumour and two tumour-free, drawn afresh each pass. We used AdamW (learning rate $10^{-3}$, cosine decay to $10^{-5}$) and a loss of $0.5$ class-weighted cross-entropy (background weight 0.2) plus $0.5$ soft Dice over the classes present in the batch. Augmentation applied one rigid transform (rotation up to $7^\circ$, translation up to 3 pixels, left--right flip) to all visits and the mask, with intensity scaling of 0.9--1.1 and Gaussian noise. Intensities were z-scored per visit and stored at 8-bit precision. Network width was fixed by run time before any accuracy was seen. All training ran on a laptop GPU (Apple M1).
+
+\subsection{Evaluation}
+
+Every visit of a held-out patient was segmented once, using only that patient's earlier scans, and restored to the native grid. The primary metric is present-class Dice: for each scan, the mean Dice over the classes present in the reference. The usual macro average rewards a model that never predicts a rare class, because a class absent from both masks is skipped while one stray voxel scores zero. Scores are averaged within patient, then over seeds.
+
+Cross-validation used seeds 11 and 22, giving ten models per arm. For the locked test, each arm was trained once per seed (11, 22, 33) on all 125 development patients and scored once on the 28 locked patients. For each comparison we report two 95\% intervals: a bootstrap over patients (\num{10000} resamples) and a $t$ interval over separately trained models. A verdict uses the wider of the two at each end. We called a difference practically negligible when it lay within $\pm0.01$ Dice. Time was credited only if the time arm beat ConvGRU under this rule and replacing each pair's real gap by a gap from another patient lowered its score. These rules, and those of the next section, were committed to the project repository before the results they govern were read.
+
+\subsection{Calibrated intervals for volume change}
+
+For a pair of visits, let $\Delta$ be the true change in volume and $\hat\Delta$ the change measured from the two predicted masks. With nonconformity score $s=|\hat\Delta-\Delta|$ computed on the $n=628$ cross-validation pairs (314 pairs, two seeds pooled), the split-conformal interval is $\hat\Delta\pm\hat q$, where $\hat q$ is the $\lceil(n+1)(1-\alpha)\rceil$-th smallest score~\cite{lei2018}. We report coverage on the locked pairs with a patient-level bootstrap interval, the median interval width, its ratio to the median true change, and how often an interval excludes zero (the direction is \emph{called}) and the call is right. We declared intervals \emph{too wide to track change} if their median width exceeded twice the median true change, so that a typical change sits inside the half-width. The primary setting is the current-only model, total tumour, $\alpha=0.1$. A second score divides $s$ by $\sqrt{\hat V+5}$, where $\hat V$ is the predicted current volume in cm$^3$, to let intervals grow with tumour size.
+
+\section{Results}
+
+\subsection{Temporal context}
+
+\begin{table}[t]
+\centering
+\caption{Segmentation and change accuracy. Cross-validation (CV): 125 patients, 314 pairs, two seeds. Locked test: 28 patients, 73 pairs, three seeds. Dice is present-class Dice; HD95 and volume-change error are for enhancing tissue and total tumour, respectively.}
+\label{tab:arms}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{4}{c}{Cross-validation} & Locked test \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-6}
+Arm & Dice & ET Dice & ET HD95 & Change MAE & Dice \\
+ & & & (mm) & (cm$^3$) & \\
+\midrule
+Current only & 0.568 & 0.696 & 17.5 & 10.55 & 0.615 \\
+ConvGRU & 0.576 & 0.708 & 14.5 & 10.11 & 0.621 \\
+ConvGRU + time & 0.577 & 0.707 & 13.9 & 10.47 & 0.612 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figure2_temporal_context.png}
+\caption{Gain in present-class Dice from earlier scans and from the time gap (cross-validation, 125 patients). Open circles: one trained model each (5 folds $\times$ 2 seeds), mean over its held-out patients. Black: mean over patients with 95\% patient bootstrap interval. Grey band: the $\pm0.01$ margin set in advance.}
+\label{fig:temporal}
+\end{figure}
+
+The time gap added nothing (Table~\ref{tab:arms}, Fig.~\ref{fig:temporal}). In cross-validation the time arm differed from ConvGRU by $+0.0005$ Dice (patients: $-0.0025$ to $+0.0040$; models: $-0.0022$ to $+0.0033$), within the practical margin. Replacing each real gap by another patient's changed its score by $0.0000$ ($-0.0002$ to $+0.0002$): the model had learned to ignore the input. On the locked set the time arm scored $0.0096$ lower than ConvGRU, an interval that crossed zero across seeds.
+
+Earlier scans helped a little, but not reliably. ConvGRU exceeded the current-only arm by $+0.0079$ Dice in cross-validation, with a patient interval of $+0.0021$ to $+0.0139$ and 75 of 125 patients better. Across trained models the interval was $-0.0016$ to $+0.0175$: seven of ten models gained, and the mean gain was $+0.015$ with one seed and $+0.001$ with the other. The verdict under our rule is inconclusive, and the locked set agreed ($+0.0066$; patients $-0.0005$ to $+0.0128$). The 107 patients never used before showed the same pattern ($+0.0076$; patients $+0.0015$ to $+0.0144$). The trained ConvGRU did use its history: removing earlier scans at test time lowered its Dice by $0.012$ ($0.008$ to $0.017$). History also shortened the enhancing-tissue boundary distance from 17.5 to 14.5~mm, a secondary result we did not test formally.
+
+\subsection{Intervals for volume change}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figure1_change_intervals.png}
+\caption{Calibrated intervals for change in tumour volume on the locked set. (a) Measured against true change in total tumour (labels 1--3) for the 73 locked pairs, current-only model (seed 11), with 90\% conformal intervals; dashed line, identity. Colour and marker give whether the interval excludes zero and, if so, whether the direction is right. (b) Median 90\% interval width per region against the median absolute true change on the locked pairs (log scale).}
+\label{fig:intervals}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{90\% conformal intervals for change in volume on the 28 locked patients (73 pairs), current-only model, averaged over three models. Called: interval excludes zero. Right: direction of the called change is correct.}
+\label{tab:conformal}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Region & Coverage & Width & True change & Called & Right \\
+ & (95\% CI) & (cm$^3$) & (cm$^3$) & & \\
+\midrule
+Total (1--3) & 90.4\% (80.7--97.4) & 46.6 & 15.7 & 42\% & 89\% \\
+Enhancing & 88.1\% (78.6--95.7) & 15.1 & 3.9 & 43\% & 97\% \\
+FLAIR & 94.1\% (85.8--99.5) & 38.1 & 12.2 & 45\% & 96\% \\
+Cavity & 87.7\% (78.8--94.6) & 24.1 & 2.1 & 9\% & 45\% \\
+Non-enhancing core & 94.5\% (87.9--100) & 14.0 & 0.1 & 6\% & 57\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The intervals were calibrated and too wide (Table~\ref{tab:conformal}, Fig.~\ref{fig:intervals}). In the primary setting, 90\% intervals held the true change in 90.4\% of locked pairs; 80\% and 95\% intervals held it in 81.7\% and 92.2\%. The median width of \SI{46.6}{\cm\cubed} was 3.0 times the median true change, so by our rule the intervals cannot track a typical change. Still, 42\% of pairs had intervals that excluded zero, and 89\% of those called the direction correctly. Enhancing tissue, the compartment that drives most response decisions, behaved the same way: width 3.9 times the median change, direction called for 43\% of pairs and right for 97\%. For the cavity and the non-enhancing core, intervals rarely excluded zero, and the calls they did make were close to chance.
+
+Temporal context did not narrow the intervals: total-tumour width was 44.6~cm$^3$ with ConvGRU and 48.1~cm$^3$ with the time arm, with coverage of 87.7\% and 89.5\%. Scaling the score by tumour size cut the median width to 39.5~cm$^3$ (2.5 times the median change) and raised the share of called pairs to 50\% (91\% right), at a coverage of 87.2\% (77.5--95.1).
+
+\section{Discussion}
+
+The study has two findings. The first is negative. In a setting built to give temporal models a fair chance, with matched initialisation, patient-level intervals about $\pm0.006$ Dice wide, and models that demonstrably used their extra input, the time between scans contributed nothing and earlier scans contributed a gain smaller than the spread between training runs. In our 25-patient pilot, a recurrent memory that decayed with elapsed time, in the manner of GRU-D~\cite{che2018}, lost to plain ConvGRU in all three seeds. A single training run of the cross-validation would have reported either a clear gain of 0.015 or none, depending on the seed. We therefore read published single-run gains from temporal context with caution, and suggest that such claims report variation across seeds and a matched-initialisation control.
+
+The second finding concerns what an automated change measurement can support. Conformal intervals did what they promise: their coverage on unseen patients matched the nominal level. But at 90\% confidence the interval for total tumour change was about \SI{47}{\cm\cubed} wide, against a typical real change of \SI{16}{\cm\cubed}. For more than half of patients, the AI measurement alone cannot say whether the tumour grew or shrank. This matches the repeatability coefficients reported for automated glioma volumetry~\cite{abukhalaf2021}, and it differs from how such tools are usually judged: per-visit Dice and population-level agreement~\cite{chang2019,rudie2022} hide it. The useful side of the result is the other 42\%. When the interval excludes zero, the call is right about nine times in ten for total tumour and more often for enhancing tissue. An interval turns one opaque number into a triage signal: report the change where it is resolved, and send the rest to a reader.
+
+\paragraph{Limitations.} All data come from one institution, and the reference masks began as automated segmentations, which may favour the models' errors. Pairs from one patient are not independent, so the conformal guarantee is approximate, and the calibration pairs came from cross-validation models rather than the final ones. Our networks are small 2.5D models trained on a laptop; a stronger 3D model would narrow the intervals, and the question is by how much. The locked set is small (28 patients), so its intervals are wide. We tested one way of giving the model time; other designs may use it better, although the shuffled-gap control showed that ours had no information to gain from it.
+
+\section{Conclusion}
+
+Earlier scans and the time between them did little for post-treatment glioma segmentation in a controlled comparison. Calibrated intervals on the measured change in tumour volume were valid on unseen patients but usually wider than the change itself. They can still tell a clinician which follow-up measurements are reliable enough to act on. We suggest that longitudinal segmentation methods report calibrated change intervals alongside Dice.
+
+\paragraph{Data and code availability.} MU-Glioma-Post is public through The Cancer Imaging Archive. Code, configuration files and the pre-registered decision rules will be released on acceptance.
+
+\begin{thebibliography}{99}
+
+\bibitem{wen2023}
+Wen, P.Y., van den Bent, M., Youssef, G., et al.: RANO 2.0: Update to the Response Assessment in Neuro-Oncology criteria for high- and low-grade gliomas in adults. J. Clin. Oncol. \textbf{41}, 5187--5199 (2023). \doi{10.1200/JCO.23.01059}
+
+\bibitem{chang2019}
+Chang, K., Beers, A.L., Bai, H.X., et al.: Automatic assessment of glioma burden: a deep learning algorithm for fully automated volumetric and bidimensional measurement. Neuro-Oncol. \textbf{21}(11), 1412--1422 (2019). \doi{10.1093/neuonc/noz106}
+
+\bibitem{meier2016}
+Meier, R., Knecht, U., Loosli, T., et al.: Clinical evaluation of a fully-automatic segmentation method for longitudinal brain tumor volumetry. Sci. Rep. \textbf{6}, 23376 (2016). \doi{10.1038/srep23376}
+
+\bibitem{abukhalaf2021}
+Abu Khalaf, N., Desjardins, A., Vredenburgh, J.J., Barboriak, D.P.: Repeatability of automated image segmentation with BraTumIA in patients with recurrent glioblastoma. Am. J. Neuroradiol. \textbf{42}(6), 1080--1086 (2021). \doi{10.3174/ajnr.A7071}
+
+\bibitem{rokuss2024}
+Rokuss, M., Kirchhoff, Y., Roy, S., et al.: Longitudinal segmentation of MS lesions via temporal difference weighting. arXiv:2409.13416 (2024)
+
+\bibitem{mathivanan2026pgsmt}
+Mathivanan, S.K., Subramaniam, S., Dafik, et al.: Progression-guided spatiotemporal memory transformers for accurate and consistent longitudinal brain tumor segmentation. Sci. Rep. (2026). \doi{10.1038/s41598-026-53337-2}
+
+\bibitem{mathivanan2026tst}
+Mathivanan, S.K., Subramaniam, S., Dafik, et al.: Temporally consistent longitudinal brain tumor segmentation using a temporal spatial transformer network. Sci. Rep. (2026). \doi{10.1038/s41598-026-53242-8}
+
+\bibitem{lei2018}
+Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R.J., Wasserman, L.: Distribution-free predictive inference for regression. J. Am. Stat. Assoc. \textbf{113}, 1094--1111 (2018). \doi{10.1080/01621459.2017.1307116}
+
+\bibitem{angelopoulos2023}
+Angelopoulos, A.N., Bates, S.: Conformal prediction: a gentle introduction. Found. Trends Mach. Learn. \textbf{16}, 494--591 (2023). \doi{10.1561/2200000101}
+
+\bibitem{lambert2024}
+Lambert, B., Forbes, F., Doyle, S., Dojat, M.: Robust conformal volume estimation in 3D medical images. In: MICCAI 2024. LNCS, vol.~15010 (2024). \doi{10.1007/978-3-031-72117-5\_59}
+
+\bibitem{gade2024}
+Gade, M., Mekhaphan Nguyen, K., Gedde, S., Fernandez-Quilez, A.: Impact of uncertainty quantification through conformal prediction on volume assessment from deep learning-based MRI prostate segmentation. Insights Imaging \textbf{15}, 286 (2024). \doi{10.1186/s13244-024-01863-w}
+
+\bibitem{guennoun2026}
+Guennoun, Y., Nedelec, P., McArthur, M., et al.: Segmenting with confidence through uncertainty quantification for brain tumor imaging. NPJ Digit. Med. (2026). \doi{10.1038/s41746-026-02902-0}
+
+\bibitem{cheung2026}
+Cheung, M.Y., Veeraraghavan, A., Balakrishnan, G.: Efficient conformal volumetry for template-based segmentation. arXiv:2603.00798 (2026)
+
+\bibitem{mahmoud2025}
+Mahmoud, E., Gass, J., Dhemesh, Y., et al.: MU-Glioma Post: a comprehensive dataset of automated MR multi-sequence segmentation and clinical features. Sci. Data \textbf{12}, 1847 (2025). \doi{10.1038/s41597-025-06011-7}
+
+\bibitem{ballas2016}
+Ballas, N., Yao, L., Pal, C., Courville, A.: Delving deeper into convolutional networks for learning video representations. In: ICLR (2016). arXiv:1511.06432
+
+\bibitem{che2018}
+Che, Z., Purushotham, S., Cho, K., Sontag, D., Liu, Y.: Recurrent neural networks for multivariate time series with missing values. Sci. Rep. \textbf{8}, 6085 (2018). \doi{10.1038/s41598-018-24271-9}
+
+\bibitem{rudie2022}
+Rudie, J.D., Calabrese, E., Saluja, R., et al.: Longitudinal assessment of posttreatment diffuse glioma tissue volumes with three-dimensional convolutional neural networks. Radiol. Artif. Intell. \textbf{4}(5), e210243 (2022). \doi{10.1148/ryai.210243}
+
+\end{thebibliography}
+\end{document}
