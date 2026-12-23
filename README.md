@@ -1,6 +1,6 @@
 # Longitudinal post-treatment glioma MRI research
 
-Day 1–6 reproducible development pipeline for reliability-aware temporal glioma segmentation and calibrated tumor volume-change estimation. Day 4 extends the baseline experiments; it does not implement the proposed time-aware model. Day 5 adds it with matched controls.
+Longitudinal MRI segmentation and volume-change uncertainty. Days 1–8 have aggregate results. Day 9 is an exploratory analysis ready to run locally.
 
 ## Local setup
 
@@ -109,3 +109,18 @@ The script starts in the background, survives closing Terminal, refuses to start
 - `src/day6_report.py` writes `reports/day6_cv.md` without patient identifiers.
 
 `PYTHONPATH=tests python tests/phantom6.py /tmp/phantom6` writes a synthetic cohort for dry runs. In it, lockbox scans are empty files, so opening one crashes the run.
+
+## Days 7–9 | Reliability of measured change
+
+- [Day 7](reports/day7_conformal.md) reports empirical interval coverage. The lockbox has already been evaluated. Do not tune on it. The 628 scores repeat 314 pairs across seeds and do not establish a distribution-free guarantee.
+- [Day 8](reports/day8_development.md) is the supplied aggregate report. Its protocol hash matches `src/day8.py`. To reproduce locally use `.venv/bin/python src/day8.py`. It writes `reports/day8_aggregate.md`, kept separate from the archived report.
+- [Literature notes](docs/literature-review-gaps.md) are preliminary. Claims about priority, distribution-free validity or clinical use require separate verification.
+- Day 9 is a post hoc analysis. From the project root on the original machine run:
+
+```sh
+./run_day9.sh
+```
+
+This runs synthetic checks and verifies the ten Day 8 scores against local development predictions before producing `reports/day9_aggregate.md`. It needs NumPy and the original `reports/day6_private/{pairs.json,split.json,runs/*.json}`. It uses no MRI files, lockbox outcomes, model training or network access. Review the aggregate file before committing it. Keep the private inputs local.
+
+The main Day 9 contrast is size + both disagreement signals versus size + seed disagreement on labels 1–3. Lower interval scores favor adding history. Report width, coverage, fold variation and enhancing tissue separately. The 5% and 10% targets concern patients with any wrong directional call across their observed visits. They do not bound the error rate among calls. Abstention can lower error at the cost of fewer decisions. These exploratory comparisons need independent validation.

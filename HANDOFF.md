@@ -2,7 +2,20 @@
 
 ## Current status
 
-Day 5 completed on real MRI. See reports/day5_temporal.md.
+Day 8 completed on development predictions. See reports/day8_development.md.
+Day 9 code is tested on synthetic inputs. Real results are pending. Run
+./run_day9.sh on the original Mac with the private Day 6 files.
+The previous lockbox has been evaluated. Keep it out of development.
+
+The Day 8 primary comparison was inconclusive (score difference −0.061 cm³,
+conditional 95% bootstrap interval −8.688 to 7.462). The enhancing-tissue
+result was exploratory. Day 9 tests whether history adds information beyond
+seed disagreement. Report all comparisons regardless of sign. Neither a
+clinical error guarantee nor a first-in-literature claim is established.
+See README.md for analysis limits and docs/literature-review-gaps.md for the
+original working notes. No manuscript edits are planned at this stage.
+
+## Day 5 pilot
 
 - The native-pixel crop is lossless and gave the best B1 recipe (class-mean
   Dice 0.312 vs 0.276 for the Day 4 recipe, inner fold, three seeds).
@@ -28,13 +41,13 @@ seeds 11, 22, 33). Rules were committed before each result was read.
 - Earlier scans: small, run-dependent gain. CV +0.0079 (inconclusive), lockbox
   +0.0066 (inconclusive). Removing history from a trained model costs Dice.
 - Volume-change uncertainty (reports/day7_conformal.md, the paper's main
-  finding): conformal intervals are calibrated on the lockbox (90% target,
+  finding): observed coverage on the lockbox was near the target (90% target,
   90.4% coverage, 95% CI 80.7-97.4) but too wide: median width 46.6 cm3 vs a
   median real change of 15.7 cm3. The AI can call grew-or-shrank for 42% of
   pairs and is right in 89% of those. Active tumour: width 15.1 vs change 3.9
   cm3, called 43%, right 97%. Earlier scans do not narrow the intervals much.
 
-Next: literature check of novelty, figures, writing. No more training planned.
+The Day 7 coverage is empirical. Repeated observations and different calibration and evaluation models limit inference.
 
 ## Dataset (Days 1-5 pilot)
 
@@ -45,7 +58,7 @@ Next: literature check of novelty, figures, writing. No more training planned.
 - 45 valid elapsed-time pairs
 - Frozen patient split: 17 training, 4 validation, 4 test
 - Day 3 and 4 used 34 training pairs and 6 validation pairs
-- Held-out test data remains untouched
+- The pilot test data remained untouched during Days 1–5
 
 ## Completed work
 
@@ -95,7 +108,7 @@ measurements.
 - Remaining disk space: 12.78 GiB.
 - Automated tests: 15 passed, 0 failed.
 
-## Next steps
+## Historical pilot plan (superseded)
 
 1. Do not build further on elapsed-time decay (continuation rule: both time
    arms beat convgru in every seed AND shuffled gaps make them worse).
@@ -107,7 +120,7 @@ measurements.
 5. Expand beyond 25 patients; the present cohort cannot support a paper.
 6. Uncertainty estimation and calibration.
 
-## Proposed novelty
+## Original pilot hypothesis
 
 Investigate the benefit of actual inter-scan time intervals
 in longitudinal post-treatment glioma segmentation through
