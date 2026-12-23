@@ -1,0 +1,29 @@
+{
+  "seed": 20261223,
+  "bootstrap_replicates": 10000,
+  "primary_region": "combined_labels_1_3",
+  "secondary_region": "enhancing_label_3",
+  "rank_coverage_grid": [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.0],
+  "history_residual_regression": {
+    "outer_split": "existing frozen 5-fold patient split",
+    "features_baseline": ["log1p(predicted_current_volume_scale)", "log1p(seed_disagreement)"],
+    "feature_added": "log1p(temporal_history_disagreement)",
+    "target": "absolute residual of two-seed mean current-only volume change",
+    "ridge_alpha": 1.0,
+    "standardization": "fit on outer-training patients only",
+    "pair_weight": "equal patient weight"
+  },
+  "external_validation_protocol": {
+    "dataset": "UCSF-ALPTDG",
+    "model_training": "frozen MU-Glioma-Post Day 6 models; no UCSF fine-tuning",
+    "calibration_patients": "official UCSF training partition (248 patients)",
+    "evaluation_patients": "official UCSF test partition (50 patients), untouched until analysis lock",
+    "primary_analysis": "independent predicted total volume change, labels NETC+SNFH+ET",
+    "secondary_analysis": "per-compartment change, including RC kept separate",
+    "patient_unit": "one patient with its two consecutive scans",
+    "eligibility": "all required four structural MRI modalities, masks, positive scan interval and original-grid alignment pass QC",
+    "label_mapping": {"NETC": 1, "SNFH": 2, "ET": 3, "RC": 4},
+    "decision_rule": "exactly preserve locked uncertainty score and calibration rule; no test-set method selection",
+    "analysis_gate": "do not download or inspect UCSF outcomes before accepting the UCSF data-use agreement"
+  }
+}

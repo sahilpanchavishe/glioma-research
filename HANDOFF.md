@@ -141,3 +141,15 @@ results remain local and are excluded from GitHub.
 If working on another machine, obtain authorized access to
 the same dataset and frozen split before reproducing results.
 Do not silently regenerate a different cohort or split.
+
+## Day 10 (complete)
+
+Day 8 and Day 9 were reproduced byte-for-byte from the frozen Day 6 OOF prediction files. Day 10's aggregate results are in `reports/day10_analysis.md`; configuration is in `configs/day10_analysis.json`. `src/day10.py` can reproduce the full analysis, while `--figure-only` regenerates the ignored risk-coverage figure from saved aggregate outputs.
+
+The 5% and 10% leave-one-patient-out rank rules permit at most one and two erroneous patients per held fold. Each method reached that maximum in each fold, so equal aggregate error counts are mechanically constrained and do not independently confirm safety. The +7.493 correct directions per 100 comparison (conditional patient bootstrap 3.253–12.201) and matched-coverage curves are exploratory development results. Bootstrap ranges condition on fixed models and thresholds; overlapping folds are not independent replications. There is no clinical or distribution-free guarantee established here.
+
+Adding temporal disagreement to size and seed disagreement reduced outer-fold patient-weighted residual-prediction MAE by 0.239 cm³ (conditional patient-bootstrap interval −0.455 to −0.017), but one of five folds worsened. This is not evidence of causal temporal benefit or a validated uncertainty estimator.
+
+UCSF-ALPTDG is a suitable external-validation candidate. Its non-commercial data-use agreement is required; access has not been authorized and no data have been downloaded. The predeclared protocol uses the official 248-patient training partition for calibration and preserves the official 50-patient test partition for a single locked evaluation. Verify modality files, numeric label coding, elapsed-day availability and registration after authorized access, before test outcomes are opened.
+
+Day 10 is complete. Preserve the Day 6 lockbox and prior experiments; do not begin the next research day or alter the manuscript until independent validation is authorized and planned.
