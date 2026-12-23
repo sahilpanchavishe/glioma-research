@@ -1,0 +1,9 @@
+{
+  "seed": 20261223,
+  "folds": 5,
+  "minimum_free_gib": 6,
+  "grouping": "connected components induced by byte-identical NIfTI files across patient IDs",
+  "historical_test_policy": "quarantine previously accessed Day 6 lockbox patients and any duplicate-linked patient IDs; do not call this an independent test partition",
+  "same_patient_cross_modality_policy": "exclude every timed pair touching the affected visit pending source verification",
+  "fold_assignment": "deterministic greedy balancing by eligible pair count; whole linked components assigned to one fold"
+}

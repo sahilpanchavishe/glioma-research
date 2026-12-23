@@ -137,4 +137,14 @@ The 5% and 10% rank rules mechanically limit erroneous patients to at most one a
 
 The Day 6 derived slice cache was removed after verifying its 540 visit records and four generated components per visit. It can be rebuilt from the raw data, frozen Day 6 manifests, source code, and configuration without retraining; reconstruction commands and measured sizes are in [the Day 11 preparation report](reports/day11_storage_and_integrity.md). The raw files, models, frozen predictions, splits, figures, logs, and `.venv` were preserved. The project has 26 GiB free at final verification.
 
-A byte-level integrity audit found 48 pairs of identical non-empty raw files. Eighteen matches (16 MRI files and 2 masks) crossed the historical Day 6 development/lockbox boundary, representing four patient/timepoint links with identical MRI in all four modalities. This is a material patient-leakage risk. The Day 6–10 results are preserved as historical results, but the lockbox must not be treated as independent until source identity is resolved. The frozen split is unchanged. Do not start external evaluation until source provenance, patient identity grouping, and a patient-disjoint protocol are established. No external data have been downloaded.
+A full byte-integrity scan and a new grouped-fold plan are reproducible with:
+
+```sh
+df -h .
+.venv/bin/python src/day11_integrity.py
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+The audit requires at least 6 GiB free and writes patient-level match details and the grouped split only under Git-ignored `reports/day11_private/`. Configuration is in `configs/day11_integrity.json`. It found 48 exact file pairs forming six linked patient-ID groups. Eighteen exact matches crossed the historical Day 6 development/lockbox boundary; five development visit links crossed CV folds. One same-patient visit has byte-identical T2-FLAIR and native T1 files, so two adjacent timed pairs are excluded from the new plan pending provider review.
+
+The grouped development pool contains 123 IDs, 119 identity groups and 305 timed pairs in five pair-balanced folds. The old lockbox plus linked counterparts is quarantined as historical data (30 IDs, 80 pairs), not a fresh test set. Days 6–10 need rerunning from grouped folds before their estimates are used as development evidence. Their previous results and the original Day 2 and Day 6 splits remain unchanged. Source identity and acquisition provenance cannot be confirmed from the de-identified NIfTI files and workbook. The 27 GB UCSF archive was not downloaded; no independent longitudinal test cohort is currently available. See [the Day 11 report](reports/day11_storage_and_integrity.md).
